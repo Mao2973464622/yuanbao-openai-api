@@ -22,7 +22,7 @@
 
 - Node.js ≥ 20（实测 24.13；用到原生 fetch / WebSocket / TextDecoder）
 - 无需任何 npm 依赖，无需浏览器常驻
-- Windows / Linux / macOS 均可（登录器找 Chrome 的路径表目前只写了 Windows 常见位置）
+- Windows / Linux / macOS 均可（登录器内置三平台常见浏览器路径，也可用 `CHROME_PATH` 环境变量显式指定）
 
 ## 三、文件清单
 

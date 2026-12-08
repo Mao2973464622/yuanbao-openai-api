@@ -7,12 +7,25 @@ const os = require('os');
 const path = require('path');
 
 const CHROME_CANDIDATES = [
+  // macOS
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+  path.join(process.env.HOME || '', 'Applications/Google Chrome.app/Contents/MacOS/Google Chrome'),
+  // Windows
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
   path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'Application', 'chrome.exe'),
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
   'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  // Linux
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
 ];
+// 可用 CHROME_PATH 环境变量显式指定浏览器可执行文件
+if (process.env.CHROME_PATH) CHROME_CANDIDATES.unshift(process.env.CHROME_PATH);
 const START_URL = 'https://yuanbao.tencent.com/chat/naQivTmsDa';
 const TIMEOUT_MS = 5 * 60 * 1000;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36';
@@ -86,9 +99,15 @@ async function main() {
   ], { detached: false, stdio: 'ignore' });
 
   const cleanup = async () => {
-    // Windows 上直接 proc.kill() 会留子进程并触发 libuv 断言，用 taskkill 树杀
     if (proc.pid) {
-      try { spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }); } catch {}
+      if (process.platform === 'win32') {
+        // Windows 上直接 proc.kill() 会留子进程并触发 libuv 断言，用 taskkill 树杀
+        try { spawn('taskkill', ['/pid', String(proc.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }).on('error', () => {}); } catch {}
+      } else {
+        // macOS/Linux：先杀主进程，再按独立 profile 目录兜底清理残留子进程
+        try { proc.kill('SIGTERM'); } catch {}
+        try { spawn('pkill', ['-f', profileDir], { stdio: 'ignore' }).on('error', () => {}); } catch {}
+      }
     }
     await sleep(800);
     try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch {}
